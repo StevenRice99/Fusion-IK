@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Unity.Barracuda;
+using Unity.InferenceEngine;
 using Unity.Mathematics;
 using UnityEditor;
 using UnityEngine;
@@ -138,13 +138,13 @@ namespace FusionIK
         /// Worker for the standard network.
         /// </summary>
         [NonSerialized]
-        private IWorker _standardWorker;
+        private Worker _standardWorker;
 
         /// <summary>
         /// Worker for the minimal network.
         /// </summary>
         [NonSerialized]
-        private IWorker _minimalWorker;
+        private Worker _minimalWorker;
 
         /// <summary>
         /// Get a name for display.
@@ -361,23 +361,18 @@ namespace FusionIK
         {
             // Get initial input values and prepare for outputs.
             float[] inputs = PrepareInputs(position, rotation, starting);
-            Tensor input = new(1, 1, 1, inputs.Length, inputs, "INPUTS");
+            using Tensor<float> input = new(new TensorShape(1, inputs.Length), inputs);
+            Worker worker = minimal ? _minimalWorker : _standardWorker;
+            worker.Schedule(input);
 
-            IWorker worker = minimal ? _minimalWorker : _standardWorker;
-
-            // Run the current joint network.
-            worker.Execute(input);
-            worker.FlushSchedule(true);
-            Tensor output = worker.PeekOutput();
-            input.Dispose();
-            
-            // Add the output and replace the input for the next joint's network.
+            // The worker owns the output until its next schedule.
+            Tensor<float> output = (Tensor<float>)worker.PeekOutput();
+            output.CompleteAllPendingOperations();
             List<float> outputs = new(Limits.Length);
             for (int i = 0; i < Limits.Length; i++)
             {
-                outputs.Add(math.clamp(output[0, 0, 0, i], 0, 1));
+                outputs.Add(math.clamp(output[i], 0, 1));
             }
-            output.Dispose();
 
             return ResultsScaled(outputs);
         }
@@ -693,33 +688,17 @@ namespace FusionIK
             // Setup standard network.
             if (properties.StandardNetworkValid)
             {
-                _standardWorker = WorkerFactory.CreateWorker(WorkerFactory.Type.CSharpBurst, ModelLoader.Load(properties.standardNetwork));
-
-                if (_standardWorker != null)
-                {
-                    minimal = false;
-                    RunNetwork(Vector3.zero, Quaternion.identity, GetJoints());
-                }
-                else
-                {
-                    _standardWorker?.Dispose();
-                }
+                _standardWorker = new Worker(ModelLoader.Load(properties.standardNetwork), BackendType.CPU);
+                minimal = false;
+                RunNetwork(Vector3.zero, Quaternion.identity, GetJoints());
             }
 
             // Setup minimal network.
             if (properties.MinimalNetworkValid)
             {
-                _minimalWorker = WorkerFactory.CreateWorker(WorkerFactory.Type.CSharpBurst, ModelLoader.Load(properties.minimalNetwork));
-
-                if (_minimalWorker != null)
-                {
-                    minimal = true;
-                    RunNetwork(Vector3.zero, Quaternion.identity);
-                }
-                else
-                {
-                    _minimalWorker?.Dispose();
-                }
+                _minimalWorker = new Worker(ModelLoader.Load(properties.minimalNetwork), BackendType.CPU);
+                minimal = true;
+                RunNetwork(Vector3.zero, Quaternion.identity);
             }
 
             minimal = original;

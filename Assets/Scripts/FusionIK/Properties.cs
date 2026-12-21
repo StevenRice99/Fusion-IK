@@ -1,4 +1,4 @@
-﻿using Unity.Barracuda;
+﻿using Unity.InferenceEngine;
 using UnityEngine;
 
 namespace FusionIK
@@ -90,13 +90,13 @@ namespace FusionIK
         /// </summary>
         [Header("Networks")]
         [Tooltip("Standard network.")]
-        public NNModel standardNetwork;
+        public ModelAsset standardNetwork;
 
         /// <summary>
         /// Minimal network.
         /// </summary>
         [Tooltip("Minimal network.")]
-        public NNModel minimalNetwork;
+        public ModelAsset minimalNetwork;
 
         /// <summary>
         /// Material to apply to the best robot during visualization.

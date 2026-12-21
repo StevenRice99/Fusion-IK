@@ -68,13 +68,13 @@ namespace FusionIK
         /// </summary>
         protected static void NoVisuals()
         {
-            MeshRenderer[] meshRenderers = FindObjectsOfType<MeshRenderer>();
+            MeshRenderer[] meshRenderers = FindObjectsByType<MeshRenderer>();
             for (int i = 0; i < meshRenderers.Length; i++)
             {
                 Destroy(meshRenderers[i]);
             }
 
-            MeshFilter[] meshFilters = FindObjectsOfType<MeshFilter>();
+            MeshFilter[] meshFilters = FindObjectsByType<MeshFilter>();
             for (int i = 0; i < meshFilters.Length; i++)
             {
                 if (!meshFilters[i].gameObject.GetComponent<MeshCollider>())
